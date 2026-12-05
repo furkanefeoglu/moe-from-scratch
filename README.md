@@ -25,7 +25,7 @@ All runs: 6 layers, d_model = 256, 8 heads, context 256, 4096-token BPE vocab, b
 | moe_top1_noaux | 8 | 1 | 0 | 27.9M | 5.9M | 1.8914 | 34,613 | 23.7 |
 | moe_top2 | 8 | 2 | 0.01 | 27.9M | 9.0M | **1.8493** | 26,239 | 31.2 |
 
-![validation loss](figures/val_loss.png)
+![validation loss](val_loss.png)
 
 ### 1. MoE vs dense at equal compute
 `moe_top1` uses the same compute per token as `dense` (one expert of identical size per token) but has 4.8× more total parameters. It ends 0.067 lower in val loss. `moe_top2` doubles the active FFN compute and is best per step (1.849).
@@ -34,11 +34,11 @@ Matching **wall-clock** instead of steps changes the picture. At the 20.6 min th
 
 ### 2. Load balancing
 
-![load balance](figures/load_balance.png)
+![load balance](load_balance.png)
 
 | moe_top1 (aux = 0.01) | moe_top1_noaux (aux = 0) | moe_top2 |
 |---|---|---|
-| ![](figures/expert_load_moe_top1.png) | ![](figures/expert_load_moe_top1_noaux.png) | ![](figures/expert_load_moe_top2.png) |
+| ![](expert_load_moe_top1.png) | ![](expert_load_moe_top1_noaux.png) | ![](expert_load_moe_top2.png) |
 
 - **Without aux loss**, the router collapses: layer 1 routes **100%** of tokens to expert 3 (the layer degenerates into a single dense FFN), and layer 3 leaves experts 0, 3 and 7 completely unused. Imbalance (max load / uniform load) stays around 3.2–3.4 for the whole run.
 - **With aux loss (α = 0.01)**, layers 1–5 are reasonably balanced (7–23% per expert), but **layer 0 is not**: expert 0 takes 66% of tokens. α = 0.01 was not strong enough to balance the first layer.
@@ -46,7 +46,7 @@ Matching **wall-clock** instead of steps changes the picture. At the 20.6 min th
 - **Surprise:** despite the collapse, `moe_top1_noaux` ends at 1.891 vs 1.889, a difference within run-to-run noise. At this scale and training length, the lost capacity did not measurably hurt quality. The main benefits of balancing (even per-device load in expert parallelism, avoiding dead experts in long runs) do not show up in a single-GPU 3000-step experiment.
 
 ### 3. Expert specialization
-Top tokens per expert by *lift* (how much more frequent a token is inside an expert than in the data overall), from `moe_top1`. Full tables: [`results/specialization.md`](results/specialization.md).
+Top tokens per expert by *lift* (how much more frequent a token is inside an expert than in the data overall), from `moe_top1`. Full tables: [`specialization.md`](specialization.md).
 
 | layer | expert | share | tokens it attracts | interpretation |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ Top tokens per expert by *lift* (how much more frequent a token is inside an exp
 In deeper layers many tokens have lift exactly 1/(expert share), meaning **every** occurrence of that token goes to the same expert: routing is largely determined by token identity rather than context. This matches observations in larger MoE models.
 
 ### Samples
-All models produce fluent TinyStories-style text from "Once upon a time"; see [`results/samples.md`](results/samples.md). (Single samples; not a quality metric.)
+All models produce fluent TinyStories-style text from "Once upon a time"; see [`samples.md`](samples.md). (Single samples; not a quality metric.)
 
 ## Implementation
 
